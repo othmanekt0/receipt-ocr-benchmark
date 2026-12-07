@@ -49,4 +49,19 @@ Les dossiers de données et de résultats sont ignorés par Git. Les résultats 
 
 ## Première exécution sur le corpus synthétique
 
-Le générateur crée 24 documents, dont 12 réservés au test. Sur ces 12 documents, les variantes A et B extraient correctement les trois champs sur 0 ticket, les variantes C et D sur 10. Le générateur espace volontairement le libellé et son montant : le moteur les renvoie souvent dans deux lignes OCR distinctes, une configuration favorable au rapprochement spatial. Le prétraitement n'a pas amélioré le nombre de tickets entièrement corrects sur ce lot. Ces chiffres décrivent la démo synthétique. La comparaison sur des tickets réels reste à réaliser.
+Le générateur crée 24 documents, dont 12 réservés au test. Sur ces 12 documents, les variantes A et B extraient correctement les trois champs sur 0 ticket, les variantes C et D sur 10. Le générateur espace volontairement le libellé et son montant : le moteur les renvoie souvent dans deux lignes OCR distinctes, une configuration favorable au rapprochement spatial. Le prétraitement n'a pas amélioré le nombre de tickets entièrement corrects sur ce lot. Ces chiffres décrivent la démo synthétique.
+
+## Évaluation sur des tickets réels
+
+Voir le [rapport SROIE](reports/sroie/README.md) et les [scores agrégés](reports/sroie/scores.csv). Le benchmark utilise les 361 scans du lot de test de la version `jsdnrs/ICDAR2019-SROIE`. Le composant OCR Windows en anglais américain doit être disponible pour reproduire les résultats. Les annotations du corpus fournissent le commerçant, la date et le total du ticket. La devise est retirée des montants annotés. Les dates annotées sont converties en ISO avec la convention jour/mois, sauf ordre exploitable explicitement ou mois numérique supérieur à 12, auquel cas on inverse jour et mois.
+
+```powershell
+New-Item -ItemType Directory -Force data/sroie | Out-Null
+$sroie = 'https://huggingface.co/datasets/jsdnrs/ICDAR2019-SROIE/resolve/bffe40c26759f3376ec2b3ae9031dbba54cd587c'
+Invoke-WebRequest "$sroie/data/test-00000-of-00001.parquet" -OutFile data/sroie/test.parquet
+.venv\Scripts\python prepare_sroie.py data/sroie/test.parquet data/sroie
+.venv\Scripts\python benchmark.py data/sroie/manifest.csv results/sroie --language en-US
+.venv\Scripts\python report_sroie.py results/sroie/scores.csv results/sroie/README.md
+```
+
+`prepare_sroie.py` vérifie le SHA-256 de la révision téléchargée. Seuls le rapport et les métriques agrégées sont versionnés. Les tickets et les sorties OCR détaillées sont disponibles dans les dossiers locaux ignorés par Git.

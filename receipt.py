@@ -50,20 +50,33 @@ def preprocess(image):
 
 
 def recognize(image):
-    image.thumbnail((2500, 2500))
+    return recognize_batch([image])[0]
+
+
+def recognize_batch(images, language="fr-FR"):
     with TemporaryDirectory() as directory:
-        filename = Path(directory) / "page.png"
-        image.convert("RGB").save(filename)
+        files = []
+        for index, image in enumerate(images):
+            image.thumbnail((2500, 2500))
+            filename = Path(directory) / f"page-{index}.png"
+            image.convert("RGB").save(filename)
+            files.append(str(filename))
+        manifest = Path(directory) / "pages.txt"
+        manifest.write_text("\n".join(files), encoding="utf-8")
         script = Path(__file__).with_name("ocr.ps1").read_text(encoding="utf-8")
         process = subprocess.run(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
              "& {\n" + script + "\n} $env:RECEIPT_OCR_IMAGE"],
-            env={**os.environ, "RECEIPT_OCR_IMAGE": str(filename)},
-            capture_output=True, encoding="utf-8", errors="replace", timeout=45,
+            env={**os.environ, "RECEIPT_OCR_IMAGE": str(manifest),
+                 "RECEIPT_OCR_BATCH": "1", "RECEIPT_OCR_LANGUAGE": language},
+            capture_output=True, encoding="utf-8", errors="replace", timeout=45 + 10 * len(files),
         )
         if process.returncode:
             raise RuntimeError(process.stderr.strip() or "Échec du moteur OCR Windows.")
-    return json.loads(process.stdout)
+    results = [json.loads(line) for line in process.stdout.splitlines() if line.strip()]
+    if len(results) != len(files):
+        raise RuntimeError("Le moteur OCR n’a pas renvoyé un résultat par page.")
+    return results
 
 
 def bounds(words):

@@ -5,14 +5,31 @@ import json
 from pathlib import Path
 import unicodedata
 
-from receipt import FIELDS, VARIANTS, extract, pages, read_page
+from receipt import FIELDS, VARIANTS, extract, pages, preprocess, recognize_batch
 
 
 def normalize(value):
     return " ".join(unicodedata.normalize("NFKC", value or "").casefold().split())
 
 
-def benchmark(manifest, destination, split):
+def batch_ocr(records, directory, language):
+    for start in range(0, len(records), 12):
+        block = records[start:start + 12]
+        images = []
+        spans = []
+        for record in block:
+            document = directory / record["path"]
+            first = len(images)
+            images.extend(pages(document.read_bytes(), document.name))
+            spans.append(slice(first, len(images)))
+        raw = {False: recognize_batch([image.copy() for image in images], language),
+               True: recognize_batch([preprocess(image) for image in images], language)}
+        for record, span in zip(block, spans):
+            yield record, {enhanced: lines[span] for enhanced, lines in raw.items()}
+        print(f"OCR : {start + len(block)}/{len(records)} documents", flush=True)
+
+
+def benchmark(manifest, destination, split, language="fr-FR"):
     with manifest.open(encoding="utf-8-sig", newline="") as stream:
         records = list(csv.DictReader(stream))
     groups = defaultdict(set)
@@ -27,11 +44,7 @@ def benchmark(manifest, destination, split):
         raise ValueError(f"Partition vide : {split}")
     details = []
     counts = defaultdict(lambda: [0, 0, 0])
-    for record in selected:
-        document = manifest.parent / record["path"]
-        images = list(pages(document.read_bytes(), document.name))
-        raw = {enhanced: [read_page(image, enhanced)[1] for image in images]
-               for enhanced in (False, True)}
+    for record, raw in batch_ocr(selected, manifest.parent, language):
         for variant, (enhanced, spatial) in VARIANTS.items():
             results = extract(raw[enhanced], spatial)
             correct = {}
@@ -66,5 +79,6 @@ if __name__ == "__main__":
     parser.add_argument("manifest", type=Path)
     parser.add_argument("destination", type=Path)
     parser.add_argument("--split", default="test", choices=("dev", "test"))
+    parser.add_argument("--language", default="fr-FR")
     args = parser.parse_args()
-    benchmark(args.manifest, args.destination, args.split)
+    benchmark(args.manifest, args.destination, args.split, args.language)
