@@ -1,0 +1,52 @@
+# Extraction robuste de données à partir de tickets
+
+Projet du module de vision artificielle, 5ᵉ année Data & IA. Le système lit des photos et des PDF scannés pour extraire le commerçant, la date et le total TTC.
+
+## Installation sur Windows
+
+Python 3.10 ou supérieur, Windows PowerShell et le composant de reconnaissance de texte Windows en français sont requis. Le moteur OCR est local. Pour contrôler les langues disponibles dans Windows PowerShell :
+
+```powershell
+[Windows.Media.Ocr.OcrEngine,Windows.Foundation,ContentType=WindowsRuntime]::AvailableRecognizerLanguages
+```
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python demo_data.py data/demo
+.venv\Scripts\python receipt.py data/demo/ticket-001.pdf --variant D
+.venv\Scripts\python benchmark.py data/demo/manifest.csv results/demo
+.venv\Scripts\python -m streamlit run app.py
+```
+
+## Protocole
+
+| Variante | Prétraitement | Extraction |
+|---|---|---|
+| A | Image originale | Texte seul |
+| B | Contraste et redressement | Texte seul |
+| C | Image originale | Texte et positions |
+| D | Contraste et redressement | Texte et positions |
+
+Le redressement estime une rotation de −12° à +12° par projection horizontale. Le repérage spatial cherche notamment un prix situé près du libellé du total. L'interface indique « À vérifier » si le système ne trouve aucun candidat ou hésite entre des candidats au même score.
+
+### Évaluer sur un corpus réel
+
+Placer les documents anonymisés à côté du manifeste ou dans ses sous-dossiers. Utiliser les colonnes suivantes :
+
+```csv
+path,group,source,split,condition,commercant,date,total_ttc
+```
+
+- Grouper les documents d'un même commerce ou d'une même mise en page. Tous les scans et photos d'un même ticket doivent appartenir au même groupe.
+- Utiliser `dev` pour ajuster les règles et garder des groupes entiers dans `test`. Fixer les règles avant de consulter les résultats de test.
+- Annoter les dates au format AAAA-MM-JJ et les montants sous la forme 123.45. Pour le commerçant, transcrire le nom affiché.
+- Indiquer `reel` ou `synthetique` dans la colonne `source`. Le générateur fournit des exemples synthétiques pour vérifier le fonctionnement.
+- Les scores donnent le taux de réussite par champ, le taux de tickets entièrement corrects et le nombre de sorties à vérifier. Dans `details.json`, le texte OCR et les candidats permettent de distinguer les erreurs de lecture et de sélection.
+- Les tickets qui exigent une correction de perspective, qui comportent des champs absents ou dont la langue diffère du français demandent une évaluation dédiée.
+
+Les dossiers de données et de résultats sont ignorés par Git. Les résultats détaillés peuvent contenir du texte sensible issu des reçus.
+
+## Première exécution sur le corpus synthétique
+
+Le générateur crée 24 documents, dont 12 réservés au test. Sur ces 12 documents, les variantes A et B extraient correctement les trois champs sur 0 ticket, les variantes C et D sur 10. Le générateur espace volontairement le libellé et son montant : le moteur les renvoie souvent dans deux lignes OCR distinctes, une configuration favorable au rapprochement spatial. Le prétraitement n'a pas amélioré le nombre de tickets entièrement corrects sur ce lot. Ces chiffres décrivent la démo synthétique. La comparaison sur des tickets réels reste à réaliser.
