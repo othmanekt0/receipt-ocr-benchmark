@@ -65,3 +65,25 @@ Invoke-WebRequest "$sroie/data/test-00000-of-00001.parquet" -OutFile data/sroie/
 ```
 
 `prepare_sroie.py` vérifie le SHA-256 de la révision téléchargée. Seuls le rapport et les métriques agrégées sont versionnés. Les tickets et les sorties OCR détaillées sont disponibles dans les dossiers locaux ignorés par Git.
+
+## Fine-tuning de TrOCR sur SROIE
+
+Voir le [rapport avant/après](reports/trocr/README.md) et les [scores détaillés par mesure](reports/trocr/scores.csv).
+
+L’expérience mesure la transcription des régions annotées avec le même modèle avant et après adaptation. L’encodeur reste gelé et le décodeur est entraîné sur le lot `train`. Le lot `test` est évalué aux deux états sur les mêmes crops issus des boîtes fournies. Les images du train identiques à des images du test sont exclues par SHA-256. Le CER et le WER sont des distances d’édition agrégées, divisées respectivement par le nombre de caractères et de mots de référence. La normalisation conserve la casse et la ponctuation.
+
+Exécution de référence sous Python 3.12, Windows et GPU CUDA avec bfloat16 natif. Après avoir téléchargé `test.parquet` comme ci-dessus :
+
+```powershell
+.venv\Scripts\python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cu126
+.venv\Scripts\python -m pip install -r requirements-trocr.txt
+$sroie = 'https://huggingface.co/datasets/jsdnrs/ICDAR2019-SROIE/resolve/bffe40c26759f3376ec2b3ae9031dbba54cd587c'
+curl.exe -fLsS "$sroie/data/train-00000-of-00001.parquet" -o data/sroie/train.parquet
+$stage1 = 'https://huggingface.co/microsoft/trocr-small-stage1/resolve/d94c4048159050bb51e4105bad0a45dbfd5f3a02'
+New-Item -ItemType Directory -Force data/trocr-small-stage1 | Out-Null
+foreach ($file in @('config.json','generation_config.json','preprocessor_config.json','pytorch_model.bin','sentencepiece.bpe.model','special_tokens_map.json','tokenizer_config.json')) {
+    curl.exe -fLsS "$stage1/$file" -o "data/trocr-small-stage1/$file"
+    if ($LASTEXITCODE -ne 0) { throw "Téléchargement échoué : $file" }
+}
+.venv\Scripts\python -u trocr_sroie.py data/sroie/train.parquet data/sroie/test.parquet data/trocr-small-stage1 results/trocr
+```

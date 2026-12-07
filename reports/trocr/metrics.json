@@ -1,0 +1,43 @@
+{
+  "test_regions": 19385,
+  "test_characters": 205164,
+  "test_words": 39063,
+  "metrics": {
+    "before": {
+      "cer": 0.39528864713107564,
+      "wer": 0.5455802165732279,
+      "exact_match": 0.5095176683002322,
+      "char_edits": 81099,
+      "word_edits": 21312,
+      "exact_count": 9877
+    },
+    "after": {
+      "cer": 0.24686592189662904,
+      "wer": 0.567595934772035,
+      "exact_match": 0.48723239618261543,
+      "char_edits": 50648,
+      "word_edits": 22172,
+      "exact_count": 9445
+    }
+  },
+  "model": "microsoft/trocr-small-stage1",
+  "model_revision": "d94c4048159050bb51e4105bad0a45dbfd5f3a02",
+  "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+  "torch_version": "2.7.1+cu126",
+  "seed": 2026,
+  "learning_rate": 5e-05,
+  "training_seconds": 264.97352649999084,
+  "train_regions": 4096,
+  "train_steps": 256,
+  "excluded_train_documents": 8,
+  "train_documents": 615,
+  "test_documents": 361,
+  "train_batch": 16,
+  "test_batch": 32,
+  "mean_train_loss": 2.833320769481361,
+  "paired_region_char_edit_change": {
+    "improved": 6245,
+    "worsened": 4679,
+    "unchanged": 8461
+  }
+}
