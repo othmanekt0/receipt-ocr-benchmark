@@ -149,10 +149,19 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("document", type=Path)
     parser.add_argument("--variant", choices=VARIANTS, default="D")
+    parser.add_argument("--engine", choices=("windows", "trocr"), default="windows")
+    parser.add_argument("--language", default="fr-FR")
     args = parser.parse_args()
     enhanced, spatial = VARIANTS[args.variant]
-    lines = [read_page(image, enhanced)[1]
-             for image in pages(args.document.read_bytes(), args.document.name)]
+    if args.engine == "trocr":
+        from trocr_runtime import ReceiptRecognizer, scan_document
+        _, recognized = scan_document(args.document.read_bytes(), args.document.name,
+                                       enhanced, args.language, ReceiptRecognizer())
+        lines = [line for _, line in recognized]
+    else:
+        images = [preprocess(image) if enhanced else image.copy()
+                  for image in pages(args.document.read_bytes(), args.document.name)]
+        lines = recognize_batch(images, args.language)
     print(json.dumps(extract(lines, spatial), ensure_ascii=False, indent=2))
 
 

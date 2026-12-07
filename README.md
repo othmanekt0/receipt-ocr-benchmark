@@ -2,6 +2,14 @@
 
 Projet du module de vision artificielle, 5ᵉ année Data & IA. Le système lit des photos et des PDF scannés pour extraire le commerçant, la date et le total TTC.
 
+## Application avec TrOCR affiné
+
+Ouvrir `launch.cmd` ou lancer `.venv\Scripts\python -m streamlit run app.py`. L’application propose le modèle TrOCR v2, le moteur Windows, la langue et les variantes A–D. La variante C est présélectionnée. Windows localise automatiquement les lignes, puis TrOCR les transcrit. Les régions surlignées correspondent aux preuves utilisées par l’extracteur.
+
+Le modèle local doit se trouver dans `results/trocr-v2/checkpoint`. Les dépendances TrOCR sont indiquées dans `requirements-trocr.txt` et les instructions CUDA figurent plus bas. Le checkpoint est fourni dans le dossier du Bureau. Un nouveau clone peut le reproduire avec `trocr_improve.py`. L’inférence fonctionne aussi sur CPU, avec un temps de calcul plus long.
+
+Le [benchmark des champs](reports/trocr-fields/README.md) compare Windows et TrOCR sur les mêmes 361 tickets et les mêmes zones détectées. Pour le reproduire après le benchmark Windows, exécuter `.venv\Scripts\python benchmark_trocr_fields.py`. Le fichier `results/sroie/details.json` sert de cache des sorties Windows automatiques. Les annotations de champs servent uniquement au calcul des scores.
+
 ## Installation sur Windows
 
 Python 3.10 ou supérieur, Windows PowerShell et le composant de reconnaissance de texte Windows en français sont requis. Le moteur OCR est local. Pour contrôler les langues disponibles dans Windows PowerShell :

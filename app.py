@@ -1,24 +1,39 @@
 from PIL import ImageDraw
 import streamlit as st
 
-from receipt import FIELDS, VARIANTS, extract, pages, read_page
+from receipt import FIELDS, VARIANTS, extract, pages, preprocess, recognize_batch
 
 st.set_page_config(page_title="OCR de tickets", layout="wide")
 st.title("Extraction de données de tickets")
 
 upload = st.file_uploader("Photo ou PDF scanné", type=["png", "jpg", "jpeg", "pdf", "tiff"])
-variant = st.selectbox("Variante", list(VARIANTS), index=3)
+variant = st.selectbox("Variante", list(VARIANTS), index=2)
+engine = st.selectbox("Reconnaissance du texte", ["TrOCR affiné sur SROIE", "Windows OCR"])
+language = st.selectbox("Langue des tickets", ["en-US", "fr-FR"],
+                        format_func=lambda code: {"en-US": "Anglais", "fr-FR": "Français"}[code])
+st.caption("TrOCR est adapté aux tickets anglophones SROIE. Les zones de texte sont détectées par Windows OCR.")
+
+
+@st.cache_resource(show_spinner="Chargement du modèle TrOCR…")
+def load_recognizer():
+    from trocr_runtime import ReceiptRecognizer
+    return ReceiptRecognizer()
+
+
 if upload:
     enhanced, spatial = VARIANTS[variant]
 
     @st.cache_data(show_spinner="Reconnaissance du document…", max_entries=8)
-    def scan(content, name, enhanced):
-        originals = list(pages(content, name))
-        recognized = [read_page(image, enhanced) for image in originals]
-        return originals, recognized
+    def scan(content, name, enhanced, engine, language):
+        if engine == "Windows OCR":
+            originals = list(pages(content, name))
+            prepared = [preprocess(image) if enhanced else image.copy() for image in originals]
+            return originals, list(zip(prepared, recognize_batch(prepared, language), strict=True))
+        from trocr_runtime import scan_document
+        return scan_document(content, name, enhanced, language, load_recognizer())
 
     try:
-        originals, recognized = scan(upload.getvalue(), upload.name, enhanced)
+        originals, recognized = scan(upload.getvalue(), upload.name, enhanced, engine, language)
         result = extract([lines for _, lines in recognized], spatial)
     except Exception as error:
         st.error(str(error))
@@ -33,7 +48,7 @@ if upload:
     if evidence is None and selected["candidates"]:
         st.write("Valeurs candidates", [item["value"] for item in selected["candidates"]])
     page = st.selectbox("Page", range(len(originals)),
-                        index=evidence["page"] if evidence else 0, format_func=lambda i: i + 1)
+                        index=evidence["page"] if evidence else 0, format_func=lambda i: str(i + 1))
     prepared, lines = recognized[page]
     overlay = prepared.convert("RGB")
     painter = ImageDraw.Draw(overlay)

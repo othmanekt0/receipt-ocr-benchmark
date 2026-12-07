@@ -1,0 +1,9 @@
+engine,field,n,correct,accuracy
+windows,commercant,361,93,0.25761772853185594
+windows,date,361,205,0.5678670360110804
+windows,total_ttc,361,107,0.296398891966759
+windows,ticket_complet,361,8,0.0221606648199446
+trocr_v2,commercant,361,83,0.2299168975069252
+trocr_v2,date,361,185,0.5124653739612188
+trocr_v2,total_ttc,361,107,0.296398891966759
+trocr_v2,ticket_complet,361,13,0.036011080332409975
