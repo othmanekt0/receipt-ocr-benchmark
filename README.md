@@ -68,6 +68,10 @@ Invoke-WebRequest "$sroie/data/test-00000-of-00001.parquet" -OutFile data/sroie/
 
 ## Fine-tuning de TrOCR sur SROIE
 
+La version améliorée corrige l’alignement de la perte et sélectionne le checkpoint sur un lot de validation. Consulter le [rapport comparatif v2](reports/trocr-v2/README.md). Le script `trocr_improve.py` reproduit cette expérience et `report_trocr_v2.py` vérifie les prédictions appariées puis génère les tableaux.
+
+La première expérience utilisait une perte causale qui décalait une seconde fois les cibles avec Transformers 4.53.3. Ses résultats publiés restent des résultats historiques. Le calcul corrigé utilise une entropie croisée alignée, vérifiée par `test_transcription_loss.py`.
+
 Voir le [rapport avant/après](reports/trocr/README.md) et les [scores détaillés par mesure](reports/trocr/scores.csv).
 
 L’expérience mesure la transcription des régions annotées avec le même modèle avant et après adaptation. L’encodeur reste gelé et le décodeur est entraîné sur le lot `train`. Le lot `test` est évalué aux deux états sur les mêmes crops issus des boîtes fournies. Les images du train identiques à des images du test sont exclues par SHA-256. Le CER et le WER sont des distances d’édition agrégées, divisées respectivement par le nombre de caractères et de mots de référence. La normalisation conserve la casse et la ponctuation.

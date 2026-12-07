@@ -1,5 +1,7 @@
 # Fine-tuning de TrOCR sur SROIE
 
+**Rectification.** Cette première expérience comportait un décalage supplémentaire des cibles dans le calcul de la perte avec Transformers 4.53.3. Les scores ci-dessous décrivent cette exécution historique. Le [rapport v2](../trocr-v2/README.md) présente l’entraînement corrigé et sélectionné sur validation.
+
 L’expérience compare TrOCR Small Stage 1 et le même modèle après adaptation de son décodeur sur SROIE. L’encodeur est gelé et partagé lors de l’évaluation.
 
 Le test comporte **19 385 régions annotées issues de 361 tickets**. Une annotation invalide a été écartée. Les deux états du modèle reçoivent les mêmes régions redimensionnées à 384 × 384 et utilisent le même décodage glouton.

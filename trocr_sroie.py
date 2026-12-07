@@ -72,6 +72,16 @@ def model_inputs(model, pixels):
         return BaseModelOutput(last_hidden_state=model.encoder(pixel_values=pixels).last_hidden_state)
 
 
+def transcription_loss(model, features, labels):
+    decoder_ids = model.prepare_decoder_input_ids_from_labels(labels)
+    outputs = model(encoder_outputs=features, decoder_input_ids=decoder_ids, use_cache=False)
+    # Decoder inputs are already shifted. Each logit predicts the target at the same position.
+    return torch.nn.functional.cross_entropy(
+        outputs.logits.float().reshape(-1, outputs.logits.shape[-1]),
+        labels.reshape(-1), ignore_index=-100,
+    )
+
+
 def train_decoder(model, processor, regions, entries, args, device, destination):
     model.encoder.requires_grad_(False)
     model.train()
@@ -87,8 +97,7 @@ def train_decoder(model, processor, regions, entries, args, device, destination)
         labels[labels == processor.tokenizer.pad_token_id] = -100
         optimizer.zero_grad(set_to_none=True)
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            outputs = model(encoder_outputs=model_inputs(model, pixels), labels=labels, use_cache=False)
-        loss = outputs.loss
+            loss = transcription_loss(model, model_inputs(model, pixels), labels)
         if not torch.isfinite(loss):
             raise RuntimeError(f"Perte non finie à l'étape {step}.")
         loss.backward()
