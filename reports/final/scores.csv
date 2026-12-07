@@ -1,0 +1,17 @@
+engine,rules,field,n,correct,accuracy
+windows,legacy,commercant,361,93,0.25761772853185594
+windows,legacy,date,361,205,0.5678670360110804
+windows,legacy,total_ttc,361,107,0.296398891966759
+windows,legacy,ticket_complet,361,8,0.0221606648199446
+windows,refined,commercant,361,140,0.3878116343490305
+windows,refined,date,361,240,0.6648199445983379
+windows,refined,total_ttc,361,182,0.5041551246537396
+windows,refined,ticket_complet,361,69,0.19113573407202217
+trocr_v2,legacy,commercant,361,83,0.2299168975069252
+trocr_v2,legacy,date,361,185,0.5124653739612188
+trocr_v2,legacy,total_ttc,361,107,0.296398891966759
+trocr_v2,legacy,ticket_complet,361,13,0.036011080332409975
+trocr_v2,refined,commercant,361,135,0.3739612188365651
+trocr_v2,refined,date,361,227,0.628808864265928
+trocr_v2,refined,total_ttc,361,218,0.6038781163434903
+trocr_v2,refined,ticket_complet,361,84,0.23268698060941828

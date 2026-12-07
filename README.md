@@ -1,101 +1,105 @@
-# Extraction robuste de données à partir de tickets
+# Extraction de données de tickets avec fine-tuning TrOCR
 
-Projet du module de vision artificielle, 5ᵉ année Data & IA. Le système lit des photos et des PDF scannés pour extraire le commerçant, la date et le total TTC.
+Projet de vision artificielle en 5e année Data et IA. Une image ou un PDF scanné est transformé en commerçant, date et total. L’application permet la vérification, la correction et l’export CSV ou JSON, avec un ticket indépendant par page.
 
-## Application avec TrOCR affiné
+## Démarrage
 
-Ouvrir `launch.cmd` ou lancer `.venv\Scripts\python -m streamlit run app.py`. L’application propose le modèle TrOCR v2, le moteur Windows, la langue et les variantes A–D. La variante C est présélectionnée. Windows localise automatiquement les lignes, puis TrOCR les transcrit. Les régions surlignées correspondent aux preuves utilisées par l’extracteur.
+Sur le PC de préparation, ouvrir `launch.cmd`. L’environnement du Bureau est relié à celui du workspace Codex. Conserver le workspace tant que ce lien est utilisé.
 
-Le modèle local doit se trouver dans `results/trocr-v2/checkpoint`. Les dépendances TrOCR sont indiquées dans `requirements-trocr.txt` et les instructions CUDA figurent plus bas. Le checkpoint est fourni dans le dossier du Bureau. Un nouveau clone peut le reproduire avec `trocr_improve.py`. L’inférence fonctionne aussi sur CPU, avec un temps de calcul plus long.
-
-Le [benchmark des champs](reports/trocr-fields/README.md) compare Windows et TrOCR sur les mêmes 361 tickets et les mêmes zones détectées. Pour le reproduire après le benchmark Windows, exécuter `.venv\Scripts\python benchmark_trocr_fields.py`. Le fichier `results/sroie/details.json` sert de cache des sorties Windows automatiques. Les annotations de champs servent uniquement au calcul des scores.
-
-## Installation sur Windows
-
-Python 3.10 ou supérieur, Windows PowerShell et le composant de reconnaissance de texte Windows en français sont requis. Le moteur OCR est local. Pour contrôler les langues disponibles dans Windows PowerShell :
+Sur une nouvelle machine Windows avec Python 3.12 et Windows PowerShell :
 
 ```powershell
-[Windows.Media.Ocr.OcrEngine,Windows.Foundation,ContentType=WindowsRuntime]::AvailableRecognizerLanguages
-```
-
-```powershell
-python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python demo_data.py data/demo
-.venv\Scripts\python receipt.py data/demo/ticket-001.pdf --variant D
-.venv\Scripts\python benchmark.py data/demo/manifest.csv results/demo
+powershell -File setup.ps1 -Device cpu
+# Pour une carte NVIDIA compatible, utiliser -Device cuda.
+.venv\Scripts\python doctor.py
 .venv\Scripts\python -m streamlit run app.py
 ```
 
-## Protocole
+Windows doit posséder le composant OCR anglais pour SROIE. Le français est disponible si son composant OCR est installé. Placer les poids et les fichiers du tokenizer dans `results/trocr-v2/checkpoint`. Le checkpoint se trouve dans la livraison locale et dans l’archive de la release lorsqu’elle est publiée. Il peut aussi être reproduit par entraînement.
 
-| Variante | Prétraitement | Extraction |
-|---|---|---|
-| A | Image originale | Texte seul |
-| B | Contraste et redressement | Texte seul |
-| C | Image originale | Texte et positions |
-| D | Contraste et redressement | Texte et positions |
+## Résultats principaux
 
-Le redressement estime une rotation de −12° à +12° par projection horizontale. Le repérage spatial cherche notamment un prix situé près du libellé du total. L'interface indique « À vérifier » si le système ne trouve aucun candidat ou hésite entre des candidats au même score.
+Sur les mêmes 19 385 régions annotées des 361 tickets de test, TrOCR Stage 1 donne 39,53 % de CER, 54,56 % de WER et 50,95 % de transcription exacte. Le modèle corrigé et affiné donne 10,16 %, 23,17 % et 75,39 %.
 
-### Évaluer sur un corpus réel
+L’extraction automatique avec TrOCR et les règles finales donne 135 commerçants, 227 dates, 218 totaux et 84 tickets entièrement corrects sur 361. Les scores stricts restent limités et l’interface permet de corriger les propositions.
 
-Placer les documents anonymisés à côté du manifeste ou dans ses sous-dossiers. Utiliser les colonnes suivantes :
+| Moteur et règles | Commerçant | Date | Total | Ticket complet |
+|---|---:|---:|---:|---:|
+| Windows et règles finales | 38,78 % | 66,48 % | 50,42 % | 19,11 % |
+| TrOCR v2 et règles finales | 37,40 % | 62,88 % | 60,39 % | 23,27 % |
 
-```csv
-path,group,source,split,condition,commercant,date,total_ttc
-```
+Les règles ont été développées sur les textes et boîtes annotés de 60 tickets train. Elles sont figées avant l’évaluation finale sur les sorties OCR mises en cache. Le test a été observé lors des itérations antérieures. Une confirmation sur une collection externe reste nécessaire pour estimer la généralisation.
 
-- Grouper les documents d'un même commerce ou d'une même mise en page. Tous les scans et photos d'un même ticket doivent appartenir au même groupe.
-- Utiliser `dev` pour ajuster les règles et garder des groupes entiers dans `test`. Fixer les règles avant de consulter les résultats de test.
-- Annoter les dates au format AAAA-MM-JJ et les montants sous la forme 123.45. Pour le commerçant, transcrire le nom affiché.
-- Indiquer `reel` ou `synthetique` dans la colonne `source`. Le générateur fournit des exemples synthétiques pour vérifier le fonctionnement.
-- Les scores donnent le taux de réussite par champ, le taux de tickets entièrement corrects et le nombre de sorties à vérifier. Dans `details.json`, le texte OCR et les candidats permettent de distinguer les erreurs de lecture et de sélection.
-- Les tickets qui exigent une correction de perspective, qui comportent des champs absents ou dont la langue diffère du français demandent une évaluation dédiée.
+## Livrables
 
-Les dossiers de données et de résultats sont ignorés par Git. Les résultats détaillés peuvent contenir du texte sensible issu des reçus.
+Le dossier `livrables` contient le rapport, le guide complet de soutenance, les diapositives éditables et leurs versions PDF. Le guide couvre la chaîne, les partitions, le modèle, la perte corrigée, les règles, les métriques, les fichiers, les commandes, les questions de jury et les exercices de révision.
 
-## Première exécution sur le corpus synthétique
+Le dossier local `data/demo_final` contient trois exemples sélectionnés de SROIE, un PDF multipage et les références. Les exemples illustrent des succès et des erreurs et ne constituent pas un nouveau test indépendant.
 
-Le générateur crée 24 documents, dont 12 réservés au test. Sur ces 12 documents, les variantes A et B extraient correctement les trois champs sur 0 ticket, les variantes C et D sur 10. Le générateur espace volontairement le libellé et son montant : le moteur les renvoie souvent dans deux lignes OCR distinctes, une configuration favorable au rapprochement spatial. Le prétraitement n'a pas amélioré le nombre de tickets entièrement corrects sur ce lot. Ces chiffres décrivent la démo synthétique.
+## Architecture
 
-## Évaluation sur des tickets réels
+- `app.py` fournit l’interface, les corrections persistantes et les exports.
+- `receipt.py` prépare les images et PDF, appelle Windows OCR et conserve les anciennes règles pour les comparaisons.
+- `ocr.ps1` accède à Windows.Media.Ocr et renvoie le texte avec ses coordonnées.
+- `trocr_runtime.py` relit les lignes détectées avec le checkpoint affiné.
+- `fields.py` extrait les champs avec des règles spatiales et textuelles.
+- `trocr_improve.py` entraîne et sélectionne sur validation.
+- `evaluate_final.py` mesure les règles finales sur les OCR automatiques mis en cache.
 
-Voir le [rapport SROIE](reports/sroie/README.md) et les [scores agrégés](reports/sroie/scores.csv). Le benchmark utilise les 361 scans du lot de test de la version `jsdnrs/ICDAR2019-SROIE`. Le composant OCR Windows en anglais américain doit être disponible pour reproduire les résultats. Les annotations du corpus fournissent le commerçant, la date et le total du ticket. La devise est retirée des montants annotés. Les dates annotées sont converties en ISO avec la convention jour/mois, sauf ordre exploitable explicitement ou mois numérique supérieur à 12, auquel cas on inverse jour et mois.
+PDF à 180 DPI, réduction Windows à 2 500 pixels maximum, régions TrOCR à 384 × 384. Le prétraitement optionnel corrige une rotation et le contraste. TrOCR est adapté aux tickets anglophones du corpus.
+
+## Données et reproduction
+
+SROIE, version `jsdnrs/ICDAR2019-SROIE`, révision `bffe40c26759f3376ec2b3ae9031dbba54cd587c`. Cette version contient 626 documents train et 361 test. Les empreintes sont contrôlées par les scripts.
 
 ```powershell
 New-Item -ItemType Directory -Force data/sroie | Out-Null
-$sroie = 'https://huggingface.co/datasets/jsdnrs/ICDAR2019-SROIE/resolve/bffe40c26759f3376ec2b3ae9031dbba54cd587c'
-Invoke-WebRequest "$sroie/data/test-00000-of-00001.parquet" -OutFile data/sroie/test.parquet
+$base = 'https://huggingface.co/datasets/jsdnrs/ICDAR2019-SROIE/resolve/bffe40c26759f3376ec2b3ae9031dbba54cd587c'
+curl.exe -fLsS "$base/data/train-00000-of-00001.parquet" -o data/sroie/train.parquet
+curl.exe -fLsS "$base/data/test-00000-of-00001.parquet" -o data/sroie/test.parquet
 .venv\Scripts\python prepare_sroie.py data/sroie/test.parquet data/sroie
 .venv\Scripts\python benchmark.py data/sroie/manifest.csv results/sroie --language en-US
-.venv\Scripts\python report_sroie.py results/sroie/scores.csv results/sroie/README.md
 ```
 
-`prepare_sroie.py` vérifie le SHA-256 de la révision téléchargée. Seuls le rapport et les métriques agrégées sont versionnés. Les tickets et les sorties OCR détaillées sont disponibles dans les dossiers locaux ignorés par Git.
-
-## Fine-tuning de TrOCR sur SROIE
-
-La version améliorée corrige l’alignement de la perte et sélectionne le checkpoint sur un lot de validation. Consulter le [rapport comparatif v2](reports/trocr-v2/README.md). Le script `trocr_improve.py` reproduit cette expérience et `report_trocr_v2.py` vérifie les prédictions appariées puis génère les tableaux.
-
-La première expérience utilisait une perte causale qui décalait une seconde fois les cibles avec Transformers 4.53.3. Ses résultats publiés restent des résultats historiques. Le calcul corrigé utilise une entropie croisée alignée, vérifiée par `test_transcription_loss.py`.
-
-Voir le [rapport avant/après](reports/trocr/README.md) et les [scores détaillés par mesure](reports/trocr/scores.csv).
-
-L’expérience mesure la transcription des régions annotées avec le même modèle avant et après adaptation. L’encodeur reste gelé et le décodeur est entraîné sur le lot `train`. Le lot `test` est évalué aux deux états sur les mêmes crops issus des boîtes fournies. Les images du train identiques à des images du test sont exclues par SHA-256. Le CER et le WER sont des distances d’édition agrégées, divisées respectivement par le nombre de caractères et de mots de référence. La normalisation conserve la casse et la ponctuation.
-
-Exécution de référence sous Python 3.12, Windows et GPU CUDA avec bfloat16 natif. Après avoir téléchargé `test.parquet` comme ci-dessus :
+Télécharger ensuite le checkpoint initial Stage 1 à sa révision fixée :
 
 ```powershell
-.venv\Scripts\python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cu126
-.venv\Scripts\python -m pip install -r requirements-trocr.txt
-$sroie = 'https://huggingface.co/datasets/jsdnrs/ICDAR2019-SROIE/resolve/bffe40c26759f3376ec2b3ae9031dbba54cd587c'
-curl.exe -fLsS "$sroie/data/train-00000-of-00001.parquet" -o data/sroie/train.parquet
 $stage1 = 'https://huggingface.co/microsoft/trocr-small-stage1/resolve/d94c4048159050bb51e4105bad0a45dbfd5f3a02'
 New-Item -ItemType Directory -Force data/trocr-small-stage1 | Out-Null
 foreach ($file in @('config.json','generation_config.json','preprocessor_config.json','pytorch_model.bin','sentencepiece.bpe.model','special_tokens_map.json','tokenizer_config.json')) {
     curl.exe -fLsS "$stage1/$file" -o "data/trocr-small-stage1/$file"
-    if ($LASTEXITCODE -ne 0) { throw "Téléchargement échoué : $file" }
+    if ($LASTEXITCODE -ne 0) { throw "Téléchargement échoué pour $file" }
 }
-.venv\Scripts\python -u trocr_sroie.py data/sroie/train.parquet data/sroie/test.parquet data/trocr-small-stage1 results/trocr
+.venv\Scripts\python -u trocr_improve.py
+.venv\Scripts\python benchmark_trocr_fields.py
+.venv\Scripts\python evaluate_final.py
 ```
+
+L’entraînement de référence nécessite CUDA avec bfloat16 natif. Il gèle l’encodeur et ajuste le décodeur sur 8 192 régions pendant deux passages, avec 60 documents réservés à la validation. Huit doublons inter-partitions sont exclus. Les doublons internes du train sont regroupés avant partitionnement.
+
+`report_trocr_v2.py` compare aussi à l’exécution historique `results/trocr/predictions.jsonl`. Ces prédictions sont conservées dans la livraison locale. La première exécution utilisait une perte mal alignée avec Transformers 4.53.3. Les scripts actuels utilisent une entropie croisée corrigée et le rapport historique signale ce défaut.
+
+## Tests et ligne de commande
+
+```powershell
+.venv\Scripts\python -m unittest test_fields test_transcription_loss
+.venv\Scripts\python receipt.py data/demo_final/cas-1.jpg --engine trocr --language en-US --variant C --extractor refined
+```
+
+Le mode refined retourne une liste de résultats par page. Le mode legacy conserve la sortie historique pour les anciennes comparaisons. Les régions de preuve restent celles de la proposition automatique après une correction manuelle.
+
+## Rapports expérimentaux
+
+- [Référence A–D sur SROIE](reports/sroie/README.md)
+- [Première adaptation et rectification](reports/trocr/README.md)
+- [Fine-tuning corrigé](reports/trocr-v2/README.md)
+- [Première intégration automatique](reports/trocr-fields/README.md)
+- [Règles finales et validation](reports/final/README.md)
+
+## Attribution et transparence
+
+Développement assisté par IA, avec expériences exécutées et limites documentées. Groupe de présentation Othmane Kabbaj, Abderahmanne Nahal et Barra Mohammed. La répartition effective des contributions doit refléter le travail réalisé et compris par chacun.
+
+SROIE est attribué à ses auteurs et à la version distribuée par jsdnrs, annoncée sous CC BY 4.0. TrOCR est issu de Microsoft. Les poids affinés dérivent du checkpoint Stage 1. Les composants tiers conservent leurs licences et notices respectives.
+
+[Corpus et licence](https://huggingface.co/datasets/jsdnrs/ICDAR2019-SROIE) · [TrOCR](https://arxiv.org/abs/2109.10282) · [SROIE](https://arxiv.org/abs/2103.10213)

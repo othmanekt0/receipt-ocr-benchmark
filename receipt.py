@@ -151,6 +151,7 @@ def main():
     parser.add_argument("--variant", choices=VARIANTS, default="D")
     parser.add_argument("--engine", choices=("windows", "trocr"), default="windows")
     parser.add_argument("--language", default="fr-FR")
+    parser.add_argument("--extractor", choices=("refined", "legacy"), default="legacy")
     args = parser.parse_args()
     enhanced, spatial = VARIANTS[args.variant]
     if args.engine == "trocr":
@@ -162,7 +163,12 @@ def main():
         images = [preprocess(image) if enhanced else image.copy()
                   for image in pages(args.document.read_bytes(), args.document.name)]
         lines = recognize_batch(images, args.language)
-    print(json.dumps(extract(lines, spatial), ensure_ascii=False, indent=2))
+    if args.extractor == "refined":
+        from fields import extract_fields
+        results = [extract_fields([page]) for page in lines]
+    else:
+        results = extract(lines, spatial)
+    print(json.dumps(results, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,14 @@
+{
+  "rule_sha256": "88cdfb9dd14487b9fb52ccf0ae1730ae66e5e13fcd30d5cfbe542e89d1b4a39f",
+  "development_documents": 60,
+  "development_source": "train annotations",
+  "development_correct": {
+    "commercant": 50,
+    "date": 58,
+    "total_ttc": 47,
+    "ticket_complet": 39
+  },
+  "test_documents": 361,
+  "automatic_ocr": true,
+  "rule_changes_after_test": false
+}
